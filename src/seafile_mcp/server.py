@@ -96,7 +96,7 @@ async def get_client() -> SeafileClient:
     """Get an authenticated Seafile client instance.
 
     Creates and authenticates a client on first call, then returns the cached instance.
-    Supports both account-based and repository token authentication.
+    Supports account-based, account API-token, and repository token authentication.
 
     Returns:
         Authenticated SeafileClient instance.
@@ -109,7 +109,13 @@ async def get_client() -> SeafileClient:
         config = get_config()
         _client = SeafileClient(config.server_url, config.timeout)
 
-        if config.has_account_auth:
+        if config.has_api_token_auth:
+            # Config validation guarantees this is non-None when has_api_token_auth is True
+            api_token = config.api_token
+            if api_token is None:
+                raise ValueError("API token required for account API-token auth")
+            await _client.auth_with_token(api_token)
+        elif config.has_account_auth:
             # Config validation guarantees these are non-None when has_account_auth is True
             username = config.username
             password = config.password

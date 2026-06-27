@@ -8,7 +8,7 @@ MCP (Model Context Protocol) server for [Seafile](https://www.seafile.com/) clou
 - Create and manage directories
 - Move, copy, and rename files
 - Search across libraries
-- Supports both account-based and library-specific authentication
+- Supports account-based, account API-token, and library-specific authentication
 
 ## Installation
 
@@ -41,7 +41,14 @@ Create a `.env` file or set environment variables:
 - `SEAFILE_USERNAME`: Your email
 - `SEAFILE_PASSWORD`: Your password
 
-**Option 2: Library Token** (single library, more secure)
+**Option 2: Account API Token** (access all libraries without storing a password)
+
+- `SEAFILE_API_TOKEN`: An account-level API token. Obtain one from the Seafile
+  REST API (`POST /api2/auth-token/` with your username and password) or from
+  your account's API token settings. Takes precedence over Option 1 when both
+  are configured.
+
+**Option 3: Library Token** (single library, more secure)
 
 - `SEAFILE_REPO_TOKEN`: API token from library settings
 - `SEAFILE_REPO_ID`: Library UUID
@@ -66,6 +73,22 @@ Add to your OpenCode MCP configuration:
         "SEAFILE_SERVER_URL": "https://your-seafile.com",
         "SEAFILE_USERNAME": "user@example.com",
         "SEAFILE_PASSWORD": "your-password"
+      }
+    }
+  }
+}
+```
+
+Or with an account API token:
+
+```json
+{
+  "mcpServers": {
+    "seafile": {
+      "command": "seafile-mcp",
+      "env": {
+        "SEAFILE_SERVER_URL": "https://seafile.example.com",
+        "SEAFILE_API_TOKEN": "<your-account-api-token>"
       }
     }
   }
@@ -117,6 +140,8 @@ Or with library token:
 ## Security Notes
 
 - Use library tokens for production (limits access to single library)
+- Prefer an account API token over a username and password so your password is
+  never stored; revoke the token from the Seafile web interface if compromised
 - Never commit `.env` files with credentials
 - API tokens can be revoked from Seafile web interface
 

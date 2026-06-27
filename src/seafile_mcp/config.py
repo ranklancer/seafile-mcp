@@ -1,7 +1,8 @@
 """Configuration management for Seafile MCP server.
 
 This module handles loading and validating configuration from environment
-variables, supporting both account-based and repository token authentication.
+variables, supporting account-based authentication, account-level API-token
+authentication, and repository token authentication.
 """
 
 from __future__ import annotations
@@ -22,9 +23,10 @@ DEFAULT_TIMEOUT = 30  # seconds
 class SeafileConfig(BaseModel):
     """Configuration for Seafile MCP server.
 
-    Supports two authentication modes:
+    Supports three authentication modes:
     1. Account auth: Uses SEAFILE_USERNAME and SEAFILE_PASSWORD
-    2. Repo token auth: Uses SEAFILE_REPO_TOKEN and SEAFILE_REPO_ID
+    2. Account API-token auth: Uses SEAFILE_API_TOKEN
+    3. Repo token auth: Uses SEAFILE_REPO_TOKEN and SEAFILE_REPO_ID
 
     At least one authentication mode must be configured.
     """
@@ -35,6 +37,9 @@ class SeafileConfig(BaseModel):
     # Account authentication (optional, but one auth mode required)
     username: Optional[str] = None
     password: Optional[str] = None
+
+    # Account API-token authentication (optional, but one auth mode required)
+    api_token: Optional[str] = None
 
     # Repository token authentication (optional, but one auth mode required)
     repo_token: Optional[str] = None
@@ -66,13 +71,15 @@ class SeafileConfig(BaseModel):
     def validate_auth_mode(self) -> "SeafileConfig":
         """Validate that at least one authentication mode is configured."""
         has_account_auth = self.username is not None and self.password is not None
+        has_api_token_auth = self.api_token is not None
         has_repo_token_auth = self.repo_token is not None and self.repo_id is not None
 
-        if not has_account_auth and not has_repo_token_auth:
+        if not has_account_auth and not has_api_token_auth and not has_repo_token_auth:
             raise ValueError(
                 "Invalid configuration: No authentication mode configured. "
-                "Please provide either:\n"
+                "Please provide one of:\n"
                 "  - Account auth: SEAFILE_USERNAME and SEAFILE_PASSWORD\n"
+                "  - Account API-token auth: SEAFILE_API_TOKEN\n"
                 "  - Repo token auth: SEAFILE_REPO_TOKEN and SEAFILE_REPO_ID"
             )
 
@@ -102,6 +109,11 @@ class SeafileConfig(BaseModel):
         return self.username is not None and self.password is not None
 
     @property
+    def has_api_token_auth(self) -> bool:
+        """Check if account API-token authentication is configured."""
+        return self.api_token is not None
+
+    @property
     def has_repo_token_auth(self) -> bool:
         """Check if repository token authentication is configured."""
         return self.repo_token is not None and self.repo_id is not None
@@ -114,6 +126,7 @@ class SeafileConfig(BaseModel):
             SEAFILE_SERVER_URL: Required. The Seafile server URL.
             SEAFILE_USERNAME: Username for account authentication.
             SEAFILE_PASSWORD: Password for account authentication.
+            SEAFILE_API_TOKEN: Account-level API token for token authentication.
             SEAFILE_REPO_TOKEN: Repository access token.
             SEAFILE_REPO_ID: Repository ID for token authentication.
             SEAFILE_MAX_READ_SIZE: Maximum file size for reading (default: 1MB).
@@ -150,6 +163,7 @@ class SeafileConfig(BaseModel):
             server_url=server_url,
             username=os.getenv("SEAFILE_USERNAME"),
             password=os.getenv("SEAFILE_PASSWORD"),
+            api_token=os.getenv("SEAFILE_API_TOKEN"),
             repo_token=os.getenv("SEAFILE_REPO_TOKEN"),
             repo_id=os.getenv("SEAFILE_REPO_ID"),
             max_read_size=get_int_env("SEAFILE_MAX_READ_SIZE", DEFAULT_MAX_READ_SIZE),

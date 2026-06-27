@@ -51,16 +51,19 @@ class SeafileAPIError(Exception):
 class SeafileClient:
     """Async HTTP client for the Seafile REST API.
 
-    This client supports two authentication modes:
+    This client supports three authentication modes:
     1. Account authentication: Uses username/password to obtain an auth token.
        Provides full access to all accessible libraries.
-    2. Repository token authentication: Uses a repo-specific API token.
+    2. Account API-token authentication: Uses a pre-existing account-level API
+       token directly, without exchanging a username and password. Provides the
+       same account-wide access as username/password authentication.
+    3. Repository token authentication: Uses a repo-specific API token.
        Limited to operations on the specific repository.
 
     Example:
         ```python
         async with SeafileClient("https://seafile.example.com") as client:
-            await client.auth_with_password("user@example.com", "password")
+            await client.auth_with_token("<account-api-token>")
             libraries = await client.list_libraries()
         ```
     """
@@ -138,7 +141,8 @@ class SeafileClient:
             return {"Authorization": f"Token {self._auth_token}"}
         else:
             raise SeafileAPIError(
-                "Not authenticated. Call auth_with_password() or auth_with_repo_token() first."
+                "Not authenticated. Call auth_with_password(), auth_with_token(), "
+                "or auth_with_repo_token() first."
             )
 
     def _build_url(self, path: str) -> str:
@@ -271,6 +275,32 @@ class SeafileClient:
 
         self._auth_token = token
         # Clear repo token auth if switching to password auth
+        self._repo_token = None
+        self._repo_id = None
+
+    async def auth_with_token(self, token: str) -> None:
+        """Authenticate with a pre-existing account-level API token.
+
+        Unlike :meth:`auth_with_password`, this method does not exchange any
+        credentials with the server. The supplied account-level API token is
+        stored directly and used as a bearer token for subsequent requests,
+        granting the same account-wide access as username/password
+        authentication without requiring the username or password.
+
+        Args:
+            token: A Seafile account-level API token, as issued by the
+                ``/api2/auth-token/`` endpoint or generated in the web UI.
+
+        Raises:
+            SeafileAPIError: If the provided token is empty.
+        """
+        if not token:
+            raise SeafileAPIError(
+                "Authentication failed: API token must not be empty"
+            )
+
+        self._auth_token = token
+        # Clear repo token auth if switching to account API-token auth
         self._repo_token = None
         self._repo_id = None
 
